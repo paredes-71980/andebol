@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Quadro Tático Andebol - Pro Dark</title>
+    <style>
+        :root {
+            --pitch-bg: #1a1a1a;
+            --line-color: #ffffff;
+            --line-dash: #ffffff;
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #333;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            touch-action: none;
+        }
+
+        /* --- Controlos --- */
+        .controls {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #222;
+            border-radius: 12px;
+            border: 1px solid #444;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+
+        .switch { position: relative; display: inline-block; width: 50px; height: 26px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #555; transition: .4s; border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute; content: ""; height: 18px; width: 18px;
+            left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%;
+        }
+        input:checked + .slider { background-color: #4CAF50; }
+        input:checked + .slider:before { transform: translateX(24px); }
+
+        /* --- Campo --- */
+        #court {
+            width: 95vw;
+            max-width: 900px;
+            aspect-ratio: 2 / 1;
+            background-color: var(--pitch-bg);
+            border: 3px solid var(--line-color);
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+        }
+
+        /* Linhas do campo */
+        .line { position: absolute; border: 1.5px solid var(--line-color); }
+        
+        /* Meio Campo */
+        .mid-line { left: 50%; top: 0; bottom: 0; width: 0; border-left: 2px solid var(--line-color); }
+        .mid-circle { 
+            left: 50%; top: 50%; width: 60px; height: 60px; 
+            border: 2px solid var(--line-color); border-radius: 50%; 
+            transform: translate(-50%, -50%); 
+        }
+
+        /* Áreas (6m) */
+        .goal-area { width: 18%; height: 60%; top: 20%; border: 2px solid var(--line-color); position: absolute; }
+        .left-6m { left: 0; border-left: none; border-radius: 0 100% 100% 0 / 0 50% 50% 0; }
+        .right-6m { right: 0; border-right: none; border-radius: 100% 0 0 100% / 50% 0 0 50%; }
+
+        /* Linhas de 9m (Tracejadas) */
+        .line-9m { 
+            width: 28%; height: 80%; top: 10%; border: 2px dashed var(--line-dash); 
+            position: absolute; opacity: 0.6;
+        }
+        .left-9m { left: -2px; border-left: none; border-radius: 0 100% 100% 0 / 0 50% 50% 0; }
+        .right-9m { right: -2px; border-right: none; border-radius: 100% 0 0 100% / 50% 0 0 50%; }
+
+        /* Marcas de 7m */
+        .penalty-mark { width: 15px; height: 2px; background: var(--line-color); position: absolute; top: 50%; }
+        .left-7m { left: 14%; }
+        .right-7m { right: 14%; }
+
+        /* --- Elementos --- */
+        .player, .ball {
+            width: 32px; height: 32px; border-radius: 50%; position: absolute;
+            cursor: grab; display: flex; align-items: center; justify-content: center;
+            font-weight: bold; font-size: 14px; color: white; user-select: none;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.5); touch-action: none; z-index: 100;
+        }
+
+        .green { background: radial-gradient(circle, #4CAF50, #2E7D32); border: 2px solid #fff; }
+        .red { background: radial-gradient(circle, #f44336, #b71c1c); border: 2px solid #fff; }
+        .ball { 
+            background: radial-gradient(circle, #ffeb3b, #fbc02d); 
+            border: 2px solid #000; width: 22px; height: 22px; z-index: 110; 
+        }
+
+        button {
+            padding: 8px 16px; background: #444; color: white; border: none;
+            border-radius: 4px; cursor: pointer; transition: 0.2s;
+        }
+        button:hover { background: #666; }
+
+    </style>
+</head>
+<body>
+
+    <div class="controls">
+        <span>6 Jog.</span>
+        <label class="switch">
+            <input type="checkbox" id="playerToggle">
+            <span class="slider"></span>
+        </label>
+        <span>7 Jog.</span>
+        <button onclick="resetPositions()">Reset Campo</button>
+    </div>
+
+    <div id="court">
+        <div class="mid-line"></div>
+        <div class="mid-circle"></div>
+        
+        <div class="goal-area left-6m"></div>
+        <div class="line-9m left-9m"></div>
+        <div class="penalty-mark left-7m"></div>
+
+        <div class="goal-area right-6m"></div>
+        <div class="line-9m right-9m"></div>
+        <div class="penalty-mark right-7m"></div>
+        
+        <div class="ball" style="top: calc(50% - 11px); left: calc(50% - 11px);"></div>
+    </div>
+
+    <script>
+        const court = document.getElementById('court');
+        const toggle = document.getElementById('playerToggle');
+        
+        function createPlayers() {
+            document.querySelectorAll('.player').forEach(p => p.remove());
+            const count = toggle.checked ? 7 : 6;
+
+            // Equipa Verde (Esquerda)
+            for (let i = 1; i <= count; i++) {
+                addPlayer('green', 5 + (i * 4), 15 + (i * 9), i);
+            }
+            // Equipa Vermelha (Direita)
+            for (let i = 1; i <= count; i++) {
+                addPlayer('red', 90 - (i * 4), 15 + (i * 9), i);
+            }
+        }
+
+        function addPlayer(team, x, y, num) {
+            const div = document.createElement('div');
+            div.className = `player ${team}`;
+            div.style.left = `${x}%`;
+            div.style.top = `${y}%`;
+            div.innerText = num;
+            div.addEventListener('pointerdown', onPointerDown);
+            court.appendChild(div);
+        }
+
+        let activeElement = null;
+
+        function onPointerDown(e) {
+            activeElement = e.target;
+            activeElement.style.zIndex = 200;
+            activeElement.setPointerCapture(e.pointerId);
+        }
+
+        court.addEventListener('pointermove', (e) => {
+            if (!activeElement) return;
+            const rect = court.getBoundingClientRect();
+            let x = e.clientX - rect.left - (activeElement.offsetWidth / 2);
+            let y = e.clientY - rect.top - (activeElement.offsetHeight / 2);
+
+            x = Math.max(0, Math.min(x, rect.width - activeElement.offsetWidth));
+            y = Math.max(0, Math.min(y, rect.height - activeElement.offsetHeight));
+
+            activeElement.style.left = `${x}px`;
+            activeElement.style.top = `${y}px`;
+        });
+
+        court.addEventListener('pointerup', (e) => {
+            if (activeElement) {
+                activeElement.style.zIndex = activeElement.classList.contains('ball') ? 110 : 100;
+                activeElement.releasePointerCapture(e.pointerId);
+                activeElement = null;
+            }
+        });
+
+        document.querySelector('.ball').addEventListener('pointerdown', onPointerDown);
+        toggle.addEventListener('change', createPlayers);
+        function resetPositions() { createPlayers(); }
+
+        createPlayers();
+    </script>
+</body>
+</html>
